@@ -59,7 +59,7 @@
 <div class="toast glass" id="toast" role="status"></div>
 
 <audio id="bgm" preload="auto"></audio>
-<div class="player glass" id="player">
+<div class="player glass" id="player"><button class="pmin" id="pMin" aria-label="Kecilkan player"><svg viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"/></svg></button>
   <div class="pinfo"><b id="pTitle"></b><span id="pArtist"></span></div>
   <div class="pctl">
     <button class="pb" id="pShuffle" aria-label="Acak" aria-pressed="false"><svg viewBox="0 0 24 24"><polyline points="16 3 21 3 21 8"/><line x1="4" y1="20" x2="21" y2="3"/><polyline points="21 16 21 21 16 21"/><line x1="15" y1="15" x2="21" y2="21"/><line x1="4" y1="4" x2="9" y2="9"/></svg></button>
@@ -70,6 +70,7 @@
   </div>
   <div class="pbar"><span id="pCur">0:00</span><input type="range" id="pSeek" min="0" max="100" step="0.1" value="0" aria-label="Posisi lagu"><span id="pDur">0:00</span></div>
 </div>
+<button class="pfab glass" id="pFab" aria-label="Buka player musik"><span class="spin"><svg viewBox="0 0 24 24" width="26" height="26" fill="currentColor"><polygon points="7.33 4 21.33 12 7.33 20"/></svg></span></button>
 
 <script src="script.js"></script>
 </body>

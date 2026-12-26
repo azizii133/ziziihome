@@ -38,8 +38,9 @@ function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('on');clea
 $('#q').addEventListener('input',render);
 $('#grid').addEventListener('click',e=>{
   const card=e.target.closest('.card');
+  if(!card)return;
   const b=e.target.closest('button,a.btn');
-  if(!b||!card)return;
+  if(!b){openZoom(card);return}
   if(card.dataset.soon){e.preventDefault();toast('Modpack ini masih Coming Soon');return}
   if(b.tagName==='A')return;
   openSheet(b.dataset.d||b.dataset.i);
@@ -51,7 +52,8 @@ $('#sCount').textContent=PACKS.length;
 render();
 
 const TRACKS=[
-  {url:"https://files.catbox.moe/6p8q2q.mp3",title:"happy",artist:"Skinnyfabs"}
+  {url:"https://files.catbox.moe/6p8q2q.mp3",title:"happy",artist:"Skinnyfabs"},
+  {url:"https://files.catbox.moe/2dmyul.mp3",title:"I Love You 3000",artist:"Stephanie Poetri"}
 ];
 const bgm=$('#bgm'),seek=$('#pSeek'),btnPlay=$('#pPlay');
 const I_PLAY='<svg viewBox="0 0 24 24"><polygon points="6 4 20 12 6 20 6 4"/></svg>';
@@ -66,18 +68,38 @@ function paint(){
   $('#pDur').textContent=mmss(bgm.duration);
 }
 function load(i){ti=i;bgm.src=TRACKS[ti].url;$('#pTitle').textContent=TRACKS[ti].title;$('#pArtist').textContent=TRACKS[ti].artist;paint()}
+let ctxA;
+function ting(){
+  try{
+    ctxA=ctxA||new (window.AudioContext||window.webkitAudioContext)();
+    if(ctxA.state==='suspended')ctxA.resume();
+    const t=ctxA.currentTime;
+    [[1318.5,0],[1760,.13]].forEach(([f,d])=>{
+      [[f,.35],[f*2,.08]].forEach(([fr,v])=>{
+        const o=ctxA.createOscillator(),g=ctxA.createGain();
+        o.type='sine';o.frequency.value=fr;
+        g.gain.setValueAtTime(0,t+d);
+        g.gain.linearRampToValueAtTime(v,t+d+.01);
+        g.gain.exponentialRampToValueAtTime(.001,t+d+.7);
+        o.connect(g);g.connect(ctxA.destination);
+        o.start(t+d);o.stop(t+d+.75);
+      });
+    });
+  }catch(e){}
+}
+function swap(fn){ting();bgm.pause();clearTimeout(swap.t);swap.t=setTimeout(fn,650)}
 function next(dir){
-  if(TRACKS.length===1){bgm.currentTime=0;bgm.play();return}
+  if(TRACKS.length===1){swap(()=>{bgm.currentTime=0;bgm.play()});return}
   let i;
   if(shuffle){do{i=Math.floor(Math.random()*TRACKS.length)}while(i===ti)}
   else i=(ti+dir+TRACKS.length)%TRACKS.length;
-  load(i);bgm.play();
+  swap(()=>{load(i);bgm.play()});
 }
 function setIcon(){btnPlay.innerHTML=bgm.paused?I_PLAY:I_PAUSE;btnPlay.setAttribute('aria-label',bgm.paused?'Putar':'Jeda')}
 ['play','pause'].forEach(e=>bgm.addEventListener(e,setIcon));
 ['timeupdate','loadedmetadata','durationchange'].forEach(e=>bgm.addEventListener(e,paint));
 bgm.addEventListener('ended',()=>{
-  if(TRACKS.length===1){if(repeat){bgm.currentTime=0;bgm.play()}}
+  if(TRACKS.length===1){if(repeat)next(1)}
   else if(repeat||shuffle||ti<TRACKS.length-1)next(1);
 });
 seek.addEventListener('input',()=>{
@@ -99,3 +121,103 @@ function unlock(){if(started)return;started=true;bgm.play().catch(()=>{started=f
 });
 load(0);setIcon();
 bgm.play().then(()=>{started=true}).catch(()=>{});
+
+const player=$('#player'),fab=$('#pFab');
+function minimize(){player.classList.add('mini');fab.classList.add('show')}
+function expand(){player.classList.remove('mini');fab.classList.remove('show')}
+$('#pMin').onclick=minimize;
+fab.onclick=e=>{e.stopPropagation();expand()};
+
+function bubbles(x,y){
+  const n=6+Math.floor(Math.random()*4); // jumlah gelembung per klik
+  for(let i=0;i<n;i++){
+    const b=document.createElement('div');
+    b.className='bubble';
+    const s=8+Math.random()*26; // ukuran (px)
+    b.style.cssText=`--s:${s}px;--x:${x+(Math.random()-.5)*50}px;--y:${y+(Math.random()-.5)*20}px;--dx:${(Math.random()-.5)*80}px;--rise:${140+Math.random()*180}px;--d:${1.6+Math.random()*1.4}s;--w:${.6+Math.random()*.7}s;animation-delay:${Math.random()*.25}s`;
+    b.innerHTML='<i></i>';
+    document.body.appendChild(b);
+    b.addEventListener('animationend',e=>{if(e.target===b)b.remove()});
+  }
+}
+document.addEventListener('click',e=>{
+  if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+  const t=e.target.closest('button,a');
+  if(!t)return;
+  let x=e.clientX,y=e.clientY;
+  if(!x&&!y){const r=t.getBoundingClientRect();x=r.left+r.width/2;y=r.top+r.height/2} // klik lewat keyboard
+  bubbles(x,y);
+},true);
+
+if(matchMedia('(hover:hover)').matches&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
+  const grid=$('#grid');
+  grid.addEventListener('pointermove',e=>{
+    const c=e.target.closest('.card');if(!c)return;
+    const r=c.getBoundingClientRect();
+    const x=e.clientX-r.left,y=e.clientY-r.top;
+    c.style.setProperty('--mx',x+'px');
+    c.style.setProperty('--my',y+'px');
+    c.style.setProperty('--rx',((y/r.height-.5)*-8)+'deg'); // angka 8 = kemiringan maksimal
+    c.style.setProperty('--ry',((x/r.width-.5)*8)+'deg');
+  });
+  grid.addEventListener('pointerout',e=>{
+    const c=e.target.closest('.card');
+    if(!c||c.contains(e.relatedTarget))return;
+    c.style.removeProperty('--rx');c.style.removeProperty('--ry');
+  });
+}
+
+let zoomEl=null;
+function zoomFlip(from,to){
+  return `translate(${from.left+from.width/2-(to.left+to.width/2)}px,${from.top+from.height/2-(to.top+to.height/2)}px) scale(${from.width/to.width},${from.height/to.height})`;
+}
+function openZoom(card){
+  if(zoomEl)return;
+  const p=PACKS.find(x=>x.name===card.querySelector('h3').textContent);
+  if(!p)return;
+  lastFocus=document.activeElement;
+  const z=document.createElement('div');
+  z.className='zoom';
+  z.innerHTML=`<div class="zback"></div>
+  <div class="zcard glass"${p.soon?' data-soon="1"':''} role="dialog" aria-modal="true">
+    <div class="thumb" style="--art:${p.art}"><span class="gl">SA</span><span class="tag glass">${p.cat}</span></div>
+    <h3>${p.name}</h3><p>${p.desc}</p>
+    <div class="meta"><span>${ic.hd}${p.size}</span></div>
+    <div class="foot"><button class="btn primary glass" data-zd>${ic.dl}Download</button>${p.preview?`<a class="btn glass" href="${p.preview}" target="_blank" rel="noopener">${ic.play}Preview</a>`:''}</div>
+    <button class="zclose btn glass sm icon" aria-label="Tutup"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+  </div>`;
+  document.body.appendChild(z);
+  document.body.style.overflow='hidden';
+  const zc=z.querySelector('.zcard');
+  zc.style.transition='none';
+  zc.style.transform=zoomFlip(card.getBoundingClientRect(),zc.getBoundingClientRect());
+  card.style.visibility='hidden';
+  zc.getBoundingClientRect();
+  zc.style.transition='';
+  zc.style.transform='';
+  z.classList.add('on');
+  z.card=card;zoomEl=z;
+  z.addEventListener('click',e=>{
+    if(e.target.closest('.zclose')||e.target===z||e.target.classList.contains('zback')){closeZoom();return}
+    const b=e.target.closest('[data-zd],a.btn');
+    if(!b)return;
+    if(p.soon){e.preventDefault();toast('Modpack ini masih Coming Soon');return}
+    if(b.hasAttribute('data-zd')){closeZoom();openSheet(p.id)}
+  });
+}
+function closeZoom(){
+  if(!zoomEl)return;
+  const z=zoomEl,card=z.card,zc=z.querySelector('.zcard');
+  zoomEl=null;
+  z.classList.remove('on');
+  zc.style.transform=zoomFlip(card.getBoundingClientRect(),zc.getBoundingClientRect());
+  let done=false;
+  const fin=()=>{
+    if(done)return;done=true;
+    card.style.visibility='';z.remove();document.body.style.overflow='';
+    if(!$('#scrim').classList.contains('on')&&lastFocus&&lastFocus.focus)lastFocus.focus();
+  };
+  zc.addEventListener('transitionend',e=>{if(e.target===zc&&e.propertyName==='transform')fin()});
+  setTimeout(fin,650);
+}
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closeZoom()});
