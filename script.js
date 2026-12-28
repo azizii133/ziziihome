@@ -48,12 +48,13 @@ $('#grid').addEventListener('click',e=>{
 $('#close').onclick=closeSheet;
 $('#scrim').addEventListener('click',e=>{if(e.target.id==='scrim')closeSheet()});
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closeSheet()});
-$('#sCount').textContent=PACKS.length;
+$('#sCount').textContent=PACKS.filter(p=>!p.soon).length;
 render();
 
 const TRACKS=[
   {url:"https://files.catbox.moe/6p8q2q.mp3",title:"happy",artist:"Skinnyfabs"},
-  {url:"https://files.catbox.moe/2dmyul.mp3",title:"I Love You 3000",artist:"Stephanie Poetri"}
+  {url:"https://files.catbox.moe/2dmyul.mp3",title:"I Love You 3000",artist:"Stephanie Poetri"},
+  {url:"https://files.catbox.moe/hqjv38.mp3",title:"exile",artist:"Taylor Swift, Bon Iver"}
 ];
 const bgm=$('#bgm'),seek=$('#pSeek'),btnPlay=$('#pPlay');
 const I_PLAY='<svg viewBox="0 0 24 24"><polygon points="6 4 20 12 6 20 6 4"/></svg>';
@@ -221,3 +222,73 @@ function closeZoom(){
   setTimeout(fin,650);
 }
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closeZoom()});
+
+/* ===== suara hover gelembung bawah air ===== */
+const SOUND_VOL=.5; // 0 sampai 1
+let ctxS,lastSnd=0;
+function getCtxS(){
+  if(!ctxS)ctxS=new (window.AudioContext||window.webkitAudioContext)();
+  if(ctxS.state==='suspended')ctxS.resume();
+  return ctxS;
+}
+function bubblePop(){
+  try{
+    const c=getCtxS();
+    if(c.state!=='running')return; // browser belum mengizinkan suara
+    const now=performance.now();
+    if(now-lastSnd<90)return;lastSnd=now;
+    const t=c.currentTime;
+    // efek "di bawah air": suara diredam sedikit
+    const out=c.createGain();out.gain.value=SOUND_VOL;
+    const lp=c.createBiquadFilter();lp.type='lowpass';lp.frequency.value=1500;lp.Q.value=.7;
+    out.connect(lp);lp.connect(c.destination);
+    // satu gelembung: nada naik cepat + sedikit bergetar
+    const blub=(start,f0,len,vol)=>{
+      const o=c.createOscillator(),g=c.createGain();
+      o.type='sine';
+      o.frequency.setValueAtTime(f0,start);
+      o.frequency.exponentialRampToValueAtTime(f0*2.2,start+len*.7);
+      o.frequency.exponentialRampToValueAtTime(f0*1.9,start+len);
+      const l=c.createOscillator(),lg=c.createGain();
+      l.frequency.value=26+Math.random()*10;lg.gain.value=f0*.06;
+      l.connect(lg);lg.connect(o.frequency);
+      g.gain.setValueAtTime(0,start);
+      g.gain.linearRampToValueAtTime(vol,start+.012);
+      g.gain.exponentialRampToValueAtTime(.001,start+len);
+      o.connect(g);g.connect(out);
+      o.start(start);l.start(start);
+      o.stop(start+len+.02);l.stop(start+len+.02);
+    };
+    const f=230+Math.random()*140; // nada acak tipis
+    blub(t,f,.16,.55);
+    if(Math.random()<.6)blub(t+.09+Math.random()*.05,f*1.35,.12,.32);
+    if(Math.random()<.3)blub(t+.2,f*.9,.1,.22);
+  }catch(e){}
+}
+// izinkan suara setelah pengunjung menyentuh halaman (aturan browser)
+['pointerdown','keydown'].forEach(ev=>document.addEventListener(ev,()=>{try{getCtxS()}catch(e){}},true));
+// bunyi saat kursor masuk ke tombol atau kartu
+document.addEventListener('pointerover',e=>{
+  if(e.pointerType&&e.pointerType!=='mouse')return;
+  const el=e.target.closest('button,a.btn,.card,.opt,.search');
+  if(!el||el.contains(e.relatedTarget))return;
+  bubblePop();
+});
+
+/* ===== volume ===== */
+const vol=$('#pVol'),mute=$('#pMute');
+const I_VOL='<svg viewBox="0 0 24 24"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"/></svg>';
+const I_MUTE='<svg viewBox="0 0 24 24"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="22" y1="9" x2="16" y2="15"/><line x1="16" y1="9" x2="22" y2="15"/></svg>';
+function paintVol(){
+  const v=bgm.muted?0:Math.round(bgm.volume*100);
+  vol.value=v;vol.style.setProperty('--p',v+'%');
+  mute.innerHTML=v===0?I_MUTE:I_VOL;
+  mute.setAttribute('aria-label',v===0?'Nyalakan suara':'Bisukan');
+}
+vol.addEventListener('input',()=>{bgm.muted=false;bgm.volume=vol.value/100;paintVol()});
+mute.onclick=()=>{
+  if(bgm.muted||bgm.volume===0){bgm.muted=false;if(bgm.volume===0)bgm.volume=.5}
+  else bgm.muted=true;
+  paintVol();
+};
+paintVol();

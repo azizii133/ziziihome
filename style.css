@@ -226,3 +226,9 @@ body{padding-bottom:120px}
 .zcard .foot{display:flex;gap:8px;flex-wrap:wrap;margin:2px 0 4px}
 .zcard[data-soon] .foot .btn{opacity:.5}
 .zclose{position:absolute;top:24px;right:24px;z-index:3}
+
+/* volume */
+.pvol{justify-content:center;margin-top:4px;gap:6px}
+.pvol .pb{width:30px;height:30px;flex:none}
+.pvol .pb svg{width:16px;height:16px}
+.pvol input{flex:0 1 150px}
